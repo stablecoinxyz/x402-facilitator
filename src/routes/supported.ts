@@ -43,8 +43,14 @@ export function getSupportedNetworks(req: Request, res: Response) {
     }
   }
 
+  // A network is on when it has an address and either its private key or the
+  // shared Amazon signer. Amazon mode clears the private-key fields.
+  function evmConfigured(address: string, privateKey: string): boolean {
+    return Boolean(address && (privateKey || config.evmKms));
+  }
+
   // Add Base Mainnet if configured
-  if (config.baseFacilitatorAddress && config.baseFacilitatorPrivateKey) {
+  if (evmConfigured(config.baseFacilitatorAddress, config.baseFacilitatorPrivateKey)) {
     addEip3009Kind('eip155:8453', config.baseChainId, config.baseSbcTokenAddress);
     addEip3009Kind('eip155:8453', config.baseChainId, config.baseUsdcTokenAddress);
     addPermit2Kind('eip155:8453', config.baseChainId, config.baseSbcTokenAddress);
@@ -53,7 +59,7 @@ export function getSupportedNetworks(req: Request, res: Response) {
   }
 
   // Add Base Sepolia if configured
-  if (config.baseSepoliaFacilitatorAddress && config.baseSepoliaFacilitatorPrivateKey) {
+  if (evmConfigured(config.baseSepoliaFacilitatorAddress, config.baseSepoliaFacilitatorPrivateKey)) {
     addEip3009Kind('eip155:84532', config.baseSepoliaChainId, config.baseSepoliaUsdcTokenAddress);
     addPermit2Kind('eip155:84532', config.baseSepoliaChainId, config.baseSepoliaSbcTokenAddress);
     addPermit2Kind('eip155:84532', config.baseSepoliaChainId, config.baseSepoliaUsdcTokenAddress);
@@ -61,14 +67,14 @@ export function getSupportedNetworks(req: Request, res: Response) {
   }
 
   // Add Radius Mainnet if configured
-  if (config.radiusFacilitatorAddress && config.radiusFacilitatorPrivateKey) {
+  if (evmConfigured(config.radiusFacilitatorAddress, config.radiusFacilitatorPrivateKey)) {
     addEip3009Kind('eip155:723487', config.radiusChainId, config.radiusSbcTokenAddress);
     addPermit2Kind('eip155:723487', config.radiusChainId, config.radiusSbcTokenAddress);
     addSigner(signers, 'eip155:*', config.radiusFacilitatorAddress);
   }
 
   // Add Radius Testnet if configured
-  if (config.radiusTestnetFacilitatorAddress && config.radiusTestnetFacilitatorPrivateKey) {
+  if (evmConfigured(config.radiusTestnetFacilitatorAddress, config.radiusTestnetFacilitatorPrivateKey)) {
     addEip3009Kind('eip155:72344', config.radiusTestnetChainId, config.radiusTestnetSbcTokenAddress);
     addPermit2Kind('eip155:72344', config.radiusTestnetChainId, config.radiusTestnetSbcTokenAddress);
     addSigner(signers, 'eip155:*', config.radiusTestnetFacilitatorAddress);

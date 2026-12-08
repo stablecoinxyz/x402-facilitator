@@ -1,18 +1,24 @@
 import dotenv from 'dotenv';
 import path from 'path';
 import { CASPER_MAINNET_CAIP2, CASPER_TESTNET_CAIP2 } from './casper/networks';
+import { bindEvmKms } from './evm/kmsSigner';
 
 // Never under Jest: tests must see the same configuration locally as in CI
 // (jest.config.js sets what they need), not the developer's real keys and RPC URLs.
 if (process.env.JEST_WORKER_ID === undefined) dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+
+// One Amazon key covers Base, Base Sepolia, Radius, and Radius testnet. Checked
+// before the config object is built so a mixed old-key and Amazon setup refuses
+// to boot. The client is not created here.
+const evmSigner = bindEvmKms(process.env);
 
 export const config = {
   port: parseInt(process.env.FACILITATOR_PORT || '3001'),
 
   // Base Mainnet Configuration
   baseRpcUrl: process.env.BASE_RPC_URL || 'https://mainnet.base.org',
-  baseFacilitatorPrivateKey: process.env.BASE_FACILITATOR_PRIVATE_KEY || '',
-  baseFacilitatorAddress: process.env.BASE_FACILITATOR_ADDRESS || '',
+  baseFacilitatorPrivateKey: evmSigner.on ? '' : (process.env.BASE_FACILITATOR_PRIVATE_KEY || ''),
+  baseFacilitatorAddress: evmSigner.on ? evmSigner.address : (process.env.BASE_FACILITATOR_ADDRESS || ''),
   baseChainId: parseInt(process.env.BASE_CHAIN_ID || '8453'),
   baseSbcTokenAddress: process.env.BASE_SBC_TOKEN_ADDRESS || '0xfdcC3dd6671eaB0709A4C0f3F53De9a333d80798',
   baseSbcDecimals: parseInt(process.env.BASE_SBC_DECIMALS || '18'),
@@ -21,8 +27,8 @@ export const config = {
 
   // Base Sepolia Configuration
   baseSepoliaRpcUrl: process.env.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org',
-  baseSepoliaFacilitatorPrivateKey: process.env.BASE_SEPOLIA_FACILITATOR_PRIVATE_KEY || '',
-  baseSepoliaFacilitatorAddress: process.env.BASE_SEPOLIA_FACILITATOR_ADDRESS || '',
+  baseSepoliaFacilitatorPrivateKey: evmSigner.on ? '' : (process.env.BASE_SEPOLIA_FACILITATOR_PRIVATE_KEY || ''),
+  baseSepoliaFacilitatorAddress: evmSigner.on ? evmSigner.address : (process.env.BASE_SEPOLIA_FACILITATOR_ADDRESS || ''),
   baseSepoliaChainId: 84532,
   baseSepoliaSbcTokenAddress: process.env.BASE_SEPOLIA_SBC_TOKEN_ADDRESS || '0xf9FB20B8E097904f0aB7d12e9DbeE88f2dcd0F16',
   baseSepoliaSbcDecimals: parseInt(process.env.BASE_SEPOLIA_SBC_DECIMALS || '6'),
@@ -31,19 +37,20 @@ export const config = {
 
   // Radius Mainnet Configuration
   radiusRpcUrl: process.env.RADIUS_RPC_URL || 'https://rpc.radiustech.xyz',
-  radiusFacilitatorPrivateKey: process.env.RADIUS_FACILITATOR_PRIVATE_KEY || '',
-  radiusFacilitatorAddress: process.env.RADIUS_FACILITATOR_ADDRESS || '',
+  radiusFacilitatorPrivateKey: evmSigner.on ? '' : (process.env.RADIUS_FACILITATOR_PRIVATE_KEY || ''),
+  radiusFacilitatorAddress: evmSigner.on ? evmSigner.address : (process.env.RADIUS_FACILITATOR_ADDRESS || ''),
   radiusChainId: parseInt(process.env.RADIUS_CHAIN_ID || '723487'),
   radiusSbcTokenAddress: process.env.RADIUS_SBC_TOKEN_ADDRESS || '0x33ad9e4bd16b69b5bfded37d8b5d9ff9aba014fb',
   radiusSbcDecimals: parseInt(process.env.RADIUS_SBC_DECIMALS || '6'),
 
   // Radius Testnet Configuration
   radiusTestnetRpcUrl: process.env.RADIUS_TESTNET_RPC_URL || 'https://rpc.testnet.radiustech.xyz',
-  radiusTestnetFacilitatorPrivateKey: process.env.RADIUS_TESTNET_FACILITATOR_PRIVATE_KEY || '',
-  radiusTestnetFacilitatorAddress: process.env.RADIUS_TESTNET_FACILITATOR_ADDRESS || '',
+  radiusTestnetFacilitatorPrivateKey: evmSigner.on ? '' : (process.env.RADIUS_TESTNET_FACILITATOR_PRIVATE_KEY || ''),
+  radiusTestnetFacilitatorAddress: evmSigner.on ? evmSigner.address : (process.env.RADIUS_TESTNET_FACILITATOR_ADDRESS || ''),
   radiusTestnetChainId: 72344,
   radiusTestnetSbcTokenAddress: process.env.RADIUS_TESTNET_SBC_TOKEN_ADDRESS || '0x33ad9e4bd16b69b5bfded37d8b5d9ff9aba014fb',
   radiusTestnetSbcDecimals: parseInt(process.env.RADIUS_TESTNET_SBC_DECIMALS || '6'),
+  evmKms: evmSigner.on,
 
   // Solana Configuration. SVM Exact is intentionally an explicit opt-in: keys
   // alone never expose a settlement capability.

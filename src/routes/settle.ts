@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { createWalletClient, createPublicClient, http, encodeFunctionData } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { facilitatorEvmAccount } from '../evm/kmsSigner';
 import type { Logger } from 'pino';
 import { config, getSolanaSvmNetwork, isSolanaSvmExactEnabled, resolveToken, toCaip2Network, isSuiExactEnabled, isSuiNetworkServed } from '../config';
 import { settleSolanaPayment } from '../solana/settle';
@@ -786,9 +786,9 @@ export async function settlePayment(req: Request, res: Response) {
         nonceTracker.markSettled(network, auth.from, auth.nonce, { txHash, payer: auth.from, network, simulated: true });
         return res.json({ success: true, payer: auth.from, transaction: txHash, network });
       }
-      if (!networkConfig.privateKey) throw new Error(`Facilitator private key not configured for ${networkConfig.label}`);
+      if (!networkConfig.privateKey && !config.evmKms) throw new Error(`Facilitator private key not configured for ${networkConfig.label}`);
       const chain = { id: networkConfig.chainId, name: networkConfig.label, nativeCurrency: { decimals: 18, name: 'Native', symbol: 'NATIVE' }, rpcUrls: { default: { http: [networkConfig.rpcUrl] } } };
-      const account = privateKeyToAccount(networkConfig.privateKey as `0x${string}`);
+      const account = await facilitatorEvmAccount(networkConfig.privateKey);
       const wallet = createWalletClient({ account, chain, transport: http(networkConfig.rpcUrl) });
       const isRadius = networkConfig.chainId === config.radiusChainId || networkConfig.chainId === config.radiusTestnetChainId;
       const tokenAddress = token.address as `0x${string}`;
@@ -905,9 +905,9 @@ export async function settlePayment(req: Request, res: Response) {
       res.set('X-Settlement-Mode', 'simulated');
       return res.json({ success: true, payer: parsedPermit2.auth.from, transaction: txHash, network });
     }
-    if (!networkConfig.privateKey) throw new Error(`Facilitator private key not configured for ${networkConfig.label}`);
+    if (!networkConfig.privateKey && !config.evmKms) throw new Error(`Facilitator private key not configured for ${networkConfig.label}`);
     const chain = { id: networkConfig.chainId, name: networkConfig.label, nativeCurrency: { decimals: 18, name: 'Native', symbol: 'NATIVE' }, rpcUrls: { default: { http: [networkConfig.rpcUrl] } } };
-    const account = privateKeyToAccount(networkConfig.privateKey as `0x${string}`);
+    const account = await facilitatorEvmAccount(networkConfig.privateKey);
     const wallet = createWalletClient({ account, chain, transport: http(networkConfig.rpcUrl) });
     const publicClient = createPublicClient({ chain, transport: http(networkConfig.rpcUrl) });
     const isRadius = networkConfig.chainId === config.radiusChainId || networkConfig.chainId === config.radiusTestnetChainId;
@@ -1092,7 +1092,7 @@ export async function settlePayment(req: Request, res: Response) {
     }
     log.debug({ remainingSeconds: deadlineNum - now }, 'Permit deadline OK');
 
-    if (!networkConfig.privateKey) {
+    if (!networkConfig.privateKey && !config.evmKms) {
       throw new Error(`Facilitator private key not configured for ${networkConfig.label}. Set the appropriate env var in .env.`);
     }
 
@@ -1115,7 +1115,7 @@ export async function settlePayment(req: Request, res: Response) {
     };
 
     // Create facilitator account
-    const account = privateKeyToAccount(networkConfig.privateKey as `0x${string}`);
+    const account = await facilitatorEvmAccount(networkConfig.privateKey);
 
     // --- Authorization constraints (x402 spec steps 3-5) ---------------------
     // /settle cannot lean on /verify. The spec defines flows (upfront, escrow)
