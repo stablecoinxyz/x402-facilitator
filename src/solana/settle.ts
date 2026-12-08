@@ -20,6 +20,7 @@ import {
 import bs58 from 'bs58';
 import type { Logger } from 'pino';
 import { config } from '../config';
+import { signSolanaMessage } from './kmsSigner';
 import logger from '../lib/logger';
 
 interface SolanaPaymentPayload {
@@ -50,12 +51,13 @@ export async function settleSolanaPayment(
     const connection = new Connection(config.solanaRpcUrl, 'confirmed');
 
     // Load facilitator keypair from private key (Base58)
-    if (!config.solanaFacilitatorPrivateKey) {
+    if (!config.solanaFacilitatorPrivateKey && !config.solanaKms) {
       throw new Error('SOLANA_FACILITATOR_PRIVATE_KEY not configured');
     }
 
-    const secretKey = bs58.decode(config.solanaFacilitatorPrivateKey);
-    const facilitatorKeypair = Keypair.fromSecretKey(secretKey);
+    const facilitatorKeypair = config.solanaKms
+      ? { publicKey: new PublicKey(config.solanaFacilitatorAddress) }
+      : Keypair.fromSecretKey(bs58.decode(config.solanaFacilitatorPrivateKey));
 
     log.debug({ facilitator: facilitatorKeypair.publicKey.toBase58() }, 'Facilitator (delegate)');
 
@@ -99,7 +101,13 @@ export async function settleSolanaPayment(
     // transfer is broadcast the tokens may already have moved, so the signature has
     // to reach the caller whatever the confirmation does — a "failed" answer with no
     // signature reads as did-not-happen and invites a second payment.
-    transaction.sign(facilitatorKeypair);
+    if (config.solanaKms) {
+      const message = transaction.serializeMessage();
+      const signature = await signSolanaMessage(message);
+      transaction.addSignature(facilitatorKeypair.publicKey, Buffer.from(signature));
+    } else {
+      transaction.sign(facilitatorKeypair as Keypair);
+    }
     const signature = await connection.sendRawTransaction(transaction.serialize());
 
     log.debug({ txHash: signature }, 'Delegated transfer broadcast, awaiting confirmation');

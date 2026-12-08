@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { CASPER_MAINNET_CAIP2, CASPER_TESTNET_CAIP2 } from './casper/networks';
 import { bindEvmKms } from './evm/kmsSigner';
+import { bindSolanaKms } from './solana/kmsSigner';
 
 // Never under Jest: tests must see the same configuration locally as in CI
 // (jest.config.js sets what they need), not the developer's real keys and RPC URLs.
@@ -11,6 +12,7 @@ if (process.env.JEST_WORKER_ID === undefined) dotenv.config({ path: path.resolve
 // before the config object is built so a mixed old-key and Amazon setup refuses
 // to boot. The client is not created here.
 const evmSigner = bindEvmKms(process.env);
+const solanaSigner = bindSolanaKms(process.env);
 
 export const config = {
   port: parseInt(process.env.FACILITATOR_PORT || '3001'),
@@ -55,8 +57,9 @@ export const config = {
   // Solana Configuration. SVM Exact is intentionally an explicit opt-in: keys
   // alone never expose a settlement capability.
   solanaRpcUrl: process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com',
-  solanaFacilitatorPrivateKey: process.env.SOLANA_FACILITATOR_PRIVATE_KEY || process.env.FACILITATOR_SOLANA_PRIVATE_KEY || '',
-  solanaFacilitatorAddress: process.env.SOLANA_FACILITATOR_ADDRESS || process.env.FACILITATOR_SOLANA_ADDRESS || '',
+  solanaFacilitatorPrivateKey: solanaSigner.on ? '' : (process.env.SOLANA_FACILITATOR_PRIVATE_KEY || process.env.FACILITATOR_SOLANA_PRIVATE_KEY || ''),
+  solanaFacilitatorAddress: solanaSigner.on ? solanaSigner.address : (process.env.SOLANA_FACILITATOR_ADDRESS || process.env.FACILITATOR_SOLANA_ADDRESS || ''),
+  solanaKms: solanaSigner.on,
   solanaSvmExactEnabled: process.env.SOLANA_SVM_EXACT_ENABLED === 'true',
   solanaSvmNetwork: process.env.SOLANA_SVM_NETWORK || '',
 

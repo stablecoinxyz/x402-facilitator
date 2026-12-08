@@ -84,7 +84,7 @@ export function getSupportedNetworks(req: Request, res: Response) {
   // complete transaction; this service can only add its fee-payer signature.
   // The legacy delegated-SPL method is never advertised.
   const solanaNetwork = getSolanaSvmNetwork();
-  if (isSolanaSvmExactEnabled() && solanaNetwork && config.solanaFacilitatorAddress && config.solanaFacilitatorPrivateKey) {
+  if (isSolanaSvmExactEnabled() && solanaNetwork && config.solanaFacilitatorAddress && (config.solanaFacilitatorPrivateKey || config.solanaKms)) {
     addKind(solanaNetwork.caip2, { feePayer: config.solanaFacilitatorAddress });
     addSigner(signers, 'solana:*', config.solanaFacilitatorAddress);
   }

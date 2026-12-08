@@ -13,6 +13,7 @@ import { getSupportedNetworks } from './routes/supported';
 import { homePage } from './routes/home';
 import { healthCheck } from './routes/health';
 import { verifyFacilitatorKmsKey } from './evm/kmsSigner';
+import { verifySolanaKmsKey } from './solana/kmsSigner';
 
 const app = express();
 
@@ -97,6 +98,7 @@ function rpcHost(url: string | undefined): string {
 }
 
 verifyFacilitatorKmsKey()
+  .then(() => verifySolanaKmsKey())
   .then(() => startServer(config.port))
   .catch((err: unknown) => {
     logger.error({ err: err instanceof Error ? err.message : 'kms check failed' }, 'Facilitator refused to start');

@@ -9,6 +9,7 @@ import { createKeyPairSignerFromBytes } from '@solana/kit';
 import { toFacilitatorSvmSigner } from '@x402/svm';
 import bs58 from 'bs58';
 import { config, getSolanaSvmNetwork, isSolanaSvmExactEnabled } from '../config';
+import { solanaFeePayerSigner } from './kmsSigner';
 
 type ExactSvmScheme = {
   verify(payload: unknown, requirements: unknown): Promise<any>;
@@ -34,19 +35,21 @@ export async function getExactSvmScheme(): Promise<ExactSvmScheme> {
     throw new Error('SVM Exact is not explicitly enabled for a supported Solana network');
   }
   if (scheme) return scheme;
-  if (!config.solanaFacilitatorPrivateKey || !config.solanaFacilitatorAddress) {
+  if (!config.solanaFacilitatorAddress || (!config.solanaFacilitatorPrivateKey && !config.solanaKms)) {
     throw new Error('Solana facilitator signing configuration is incomplete');
   }
 
-  const keypair = await createKeyPairSignerFromBytes(bs58.decode(config.solanaFacilitatorPrivateKey));
-  if (keypair.address !== config.solanaFacilitatorAddress) {
+  const keypair = config.solanaKms
+    ? await solanaFeePayerSigner()
+    : await createKeyPairSignerFromBytes(bs58.decode(config.solanaFacilitatorPrivateKey));
+  if (!config.solanaKms && keypair.address !== config.solanaFacilitatorAddress) {
     throw new Error('SOLANA_FACILITATOR_ADDRESS does not match SOLANA_FACILITATOR_PRIVATE_KEY');
   }
 
   // The official adapter selects a cluster-typed RPC from the request network;
   // supplying only the endpoint preserves that check instead of pretending a
   // devnet endpoint is mainnet through a type wrapper.
-  scheme = new ExactSvmScheme(toFacilitatorSvmSigner(keypair, { defaultRpcUrl: config.solanaRpcUrl }), undefined, {
+  scheme = new ExactSvmScheme(toFacilitatorSvmSigner(keypair as Awaited<ReturnType<typeof createKeyPairSignerFromBytes>>, { defaultRpcUrl: config.solanaRpcUrl }), undefined, {
     maxComputeUnits: 400_000,
     maxPriorityFeeMicroLamports: 50_000,
     maxRequiredSignatures: 2,
